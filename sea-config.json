@@ -1,0 +1,7 @@
+{
+  "main": "dist/bpmbot.cjs",
+  "mainFormat": "commonjs",
+  "output": "dist/BPMBot.exe",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": true
+}

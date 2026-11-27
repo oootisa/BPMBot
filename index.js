@@ -1,8 +1,18 @@
-import 'dotenv/config';
+import path from "node:path";
+import dotenv from "dotenv";
+import { isSea } from "node:sea";
 import { Bot } from "@maxhub/max-bot-api";
 import { SessionManager } from "./helpers/sessionManager.js";
 import { BPMService } from "./services/bpmService.js";
 import { messages } from "./resources/messages.js";
+
+// В exe .env лежит рядом с файлом. При npm start — в текущей папке.
+dotenv.config({
+  path: isSea()
+    ? path.join(path.dirname(process.execPath), ".env")
+    : path.resolve(".env"),
+  quiet: true,
+});
 
 // Загрузка переменных окружения
 const BOT_TOKEN = process.env.BOT_TOKEN;

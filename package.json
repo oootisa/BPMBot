@@ -6,7 +6,9 @@
     "node": ">=20.19.0"
   },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:linux": "node scripts/build-exe.mjs --target linux-x64"
   },
   "dependencies": {
     "@maxhub/max-bot-api": "^0.3.1",
@@ -14,6 +16,7 @@
     "set-cookie-parser": "^3.0.1"
   },
   "devDependencies": {
-    "@types/node": "^25.0.2"
+    "@types/node": "^25.0.2",
+    "esbuild": "^0.28.2"
   }
 }
