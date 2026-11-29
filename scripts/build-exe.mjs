@@ -17,7 +17,7 @@ const helpText = `${help.stdout ?? ""}\n${help.stderr ?? ""}`;
 if (!helpText.includes("--build-sea")) {
   console.error(
     "Сборка бинарника требует Node.js 25.5 или новее (флаг --build-sea). " +
-      `Сейчас ${process.version}. Запуск через node index.js работает и на Node 20.`
+      `Сейчас ${process.version}. Запуск через node index.js требует Node.js 24.5 или новее.`
   );
   process.exit(1);
 }

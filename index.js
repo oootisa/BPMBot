@@ -1,16 +1,31 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
+import tls from "node:tls";
 import dotenv from "dotenv";
 import { isSea } from "node:sea";
 import { Bot } from "@maxhub/max-bot-api";
+import { russianTrustedRootCaPem } from "./certs/russianTrustedRootCa.js";
 import { SessionManager } from "./helpers/sessionManager.js";
 import { BPMService } from "./services/bpmService.js";
 import { messages } from "./resources/messages.js";
 
-// В exe .env лежит рядом с файлом. При npm start — в текущей папке.
+// platform-api2.max.ru подписан Russian Trusted Root CA. В хранилище Node его нет.
+// Сертификаты ОС нужны для стенда BPMSoft, чей сертификат установлен локально.
+if (typeof tls.setDefaultCACertificates !== "function" || typeof tls.getCACertificates !== "function") {
+  throw new Error(
+    `Для доверия к API MAX нужен Node.js 24.5 или новее (tls.setDefaultCACertificates). Сейчас ${process.version}.`
+  );
+}
+tls.setDefaultCACertificates([
+  ...tls.getCACertificates("default"),
+  ...tls.getCACertificates("system"),
+  russianTrustedRootCaPem,
+]);
+
+// В exe .env ищется рядом с файлом, в текущей папке и на уровень выше (сборка в dist/).
+const envFile = resolveEnvPath();
 dotenv.config({
-  path: isSea()
-    ? path.join(path.dirname(process.execPath), ".env")
-    : path.resolve(".env"),
+  path: envFile.path,
   quiet: true,
 });
 
@@ -20,19 +35,6 @@ const BPM_USERNAME = process.env.BPM_USERNAME;
 const BPM_PASSWORD = process.env.BPM_PASSWORD;
 const BPM_BASE_URL = process.env.BPM_BASE_URL?.replace(/\/+$/, "");
 
-// Валидация обязательных переменных окружения
-if (!BOT_TOKEN) {
-  throw new Error('BOT_TOKEN is required in environment variables');
-}
-if (!BPM_USERNAME) {
-  throw new Error('BPM_USERNAME is required in environment variables');
-}
-if (!BPM_PASSWORD) {
-  throw new Error('BPM_PASSWORD is required in environment variables');
-}
-if (!BPM_BASE_URL) {
-  throw new Error('BPM_BASE_URL is required in environment variables');
-}
 
 /**
  * Класс бота для работы с BPM системой
@@ -105,6 +107,7 @@ class BPMBot {
    * @param {Object} ctx - контекст бота
    */
   async handleStart(ctx) {
+    console.log(`MAX: /start от пользователя ${ctx.user?.user_id}`);
     try {
       if (!(await this.ensureBpmReady(ctx))) {
         return;
@@ -154,6 +157,7 @@ class BPMBot {
           return;
         }
 
+        console.log(`MAX: номер от пользователя ${ctx.user?.user_id}`);
         await this.handleContactRegistration(ctx, phoneNumber);
         return;
       }
@@ -181,9 +185,11 @@ class BPMBot {
       );
 
       if (result.success) {
+        console.log(`BPMSoft: контакт пользователя ${ctx.user?.user_id} ${result.isNew ? "создан" : "обновлён"}`);
         const emoji = result.isNew ? "✅" : "ℹ️";
         await ctx.reply(`${emoji} ${result.message}`);
       } else {
+        console.log(`BPMSoft: контакт пользователя ${ctx.user?.user_id} не записан`);
         await ctx.reply(`❌ ${result.message}`);
       }
     } catch (error) {
@@ -265,14 +271,71 @@ class BPMBot {
   /**
    * Запуск бота
    */
-  start() {
-    this.bot.start().catch((err) => {
-      console.error("Failed to start bot:", err);
+  async start() {
+    console.log("BPMBot запускается…");
+    console.log(`Конфигурация: ${envFile.path}`);
+    console.log(`BPMSoft: ${BPM_BASE_URL}`);
+    try {
+      const info = await this.bot.api.getMyInfo();
+      console.log(`MAX: подключён, бот ${formatBotTitle(info)}`);
+      const bpmReady = await this.bpmService.initialize(this.bpmUsername, this.bpmPassword);
+      console.log(bpmReady ? "BPMSoft: вход выполнен" : "BPMSoft: вход не выполнен. Бот продолжит работу и повторит вход при сообщении.");
+      console.log("Ожидание сообщений. Окно не закрывайте.");
+      await this.bot.start();
+      console.log("BPMBot остановлен.");
+    } catch (err) {
+      console.error("Не удалось запустить BPMBot:", err?.message || err);
       process.exitCode = 1;
-    });
+      holdConsole();
+    }
   }
 }
 
-// Создание и запуск экземпляра бота
-const bot = new BPMBot(BOT_TOKEN, BPM_USERNAME, BPM_PASSWORD, BPM_BASE_URL);
-bot.start();
+function resolveEnvPath() {
+  const besideExe = path.join(path.dirname(process.execPath), ".env");
+  const inCwd = path.resolve(".env");
+  const aboveExe = path.join(path.dirname(process.execPath), "..", ".env");
+  const candidates = isSea() ? [besideExe, inCwd, aboveExe] : [inCwd];
+  const unique = [...new Set(candidates)];
+  const found = unique.find((file) => existsSync(file));
+  return { path: found ?? unique[0], lookedIn: unique };
+}
+
+function requireEnv(name, value) {
+  if (value) {
+    return;
+  }
+  throw new Error(`В конфигурации нет ${name}. Положите .env рядом с программой.\nИскал:\n${envFile.lookedIn.join("\n")}`);
+}
+
+function formatBotTitle(info) {
+  const name = [info?.first_name, info?.last_name].filter(Boolean).join(" ");
+  if (info?.username) {
+    return name ? `${name} (@${info.username})` : `@${info.username}`;
+  }
+  return name || String(info?.user_id ?? "");
+}
+
+function holdConsole() {
+  if (!isSea() || !process.stdin.isTTY) {
+    return;
+  }
+  console.error("\nНажмите Enter, чтобы закрыть окно.");
+  process.stdin.resume();
+  process.stdin.once("data", () => {
+    process.exit(process.exitCode ?? 1);
+  });
+}
+
+try {
+  requireEnv("BOT_TOKEN", BOT_TOKEN);
+  requireEnv("BPM_USERNAME", BPM_USERNAME);
+  requireEnv("BPM_PASSWORD", BPM_PASSWORD);
+  requireEnv("BPM_BASE_URL", BPM_BASE_URL);
+  const bot = new BPMBot(BOT_TOKEN, BPM_USERNAME, BPM_PASSWORD, BPM_BASE_URL);
+  void bot.start();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+  holdConsole();
+}

@@ -45,12 +45,13 @@ helpers/sessionManager.js — login, cookies, авторизованный fetch
 helpers/odata.js         — escapeODataString, buildODataListUrl
 resources/messages.js    — тексты для пользователя
 scripts/build-exe.mjs    — сборка одного файла для Windows и Linux
+certs/russianTrustedRootCa.js — Russian Trusted Root CA для API MAX, входит в сборку
 docs/                    — инструкция пользователя и media/
 ```
 
 ## Требования и переменные окружения
 
-- **Node.js** ≥ 20.19.0
+- **Node.js** ≥ 24.5.0
 - Файл **`.env`** в корне BPMBot (не коммитить):
 
 | Переменная | Назначение |
@@ -73,7 +74,7 @@ npm start
 
 ## Сборка в один файл
 
-Собранный файл уже содержит среду выполнения Node.js. На сервере достаточно этого файла и `.env` в одной папке. Собирать нужно на машине с **Node.js 25.5** или новее (`node -v`).
+Собранный файл уже содержит среду выполнения Node.js и корневой сертификат Минцифры для `platform-api2.max.ru`. На сервере достаточно этого файла и `.env` в одной папке. Собирать нужно на машине с **Node.js 25.5** или новее (`node -v`).
 
 ```bash
 npm install
