@@ -22,7 +22,7 @@ tls.setDefaultCACertificates([
   russianTrustedRootCaPem,
 ]);
 
-// В exe .env ищется рядом с файлом, в текущей папке и на уровень выше (сборка в dist/).
+// В exe .env ищется рядом с файлом и в текущей папке.
 const envFile = resolveEnvPath();
 dotenv.config({
   path: envFile.path,
@@ -294,8 +294,7 @@ class BPMBot {
 function resolveEnvPath() {
   const besideExe = path.join(path.dirname(process.execPath), ".env");
   const inCwd = path.resolve(".env");
-  const aboveExe = path.join(path.dirname(process.execPath), "..", ".env");
-  const candidates = isSea() ? [besideExe, inCwd, aboveExe] : [inCwd];
+  const candidates = isSea() ? [besideExe, inCwd] : [inCwd];
   const unique = [...new Set(candidates)];
   const found = unique.find((file) => existsSync(file));
   return { path: found ?? unique[0], lookedIn: unique };

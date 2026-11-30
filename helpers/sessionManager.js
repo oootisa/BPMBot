@@ -104,12 +104,22 @@ export class SessionManager {
                 }
             );
 
-            this._storeCookiesFromResponse(response);
-            this.isAuthenticated = response.ok;
+            const text = await response.text();
+            let data = null;
+            try {
+                data = text ? JSON.parse(text) : null;
+            } catch {
+                data = null;
+            }
 
-            if (!response.ok) {
-                const text = await response.text();
-                console.error('Login failed:', text);
+            // AuthService часто отвечает HTTP 200 и при ошибке; успех — Code === 0 и cookie BPMCSRF.
+            const codeOk = data == null || data.Code === 0 || data.Code === undefined;
+            this._storeCookiesFromResponse(response);
+            this.isAuthenticated = response.ok && codeOk && Boolean(this.getCsrfToken());
+
+            if (!this.isAuthenticated) {
+                const detail = data?.Message || data?.Exception?.Message || text || response.statusText;
+                console.error('Login failed:', detail);
             }
 
             return this.isAuthenticated;

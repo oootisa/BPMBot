@@ -127,7 +127,9 @@ async function linuxNodeBinary(name) {
   }
 
   rmSync(path.join(cacheDir, folder), { recursive: true, force: true });
-  const extracted = spawnSync("tar", ["-xJf", archivePath, "-C", cacheDir], {
+  // Только bin/node: на Windows полный tar падает на симлинках npm/npx.
+  const member = `${folder}/bin/node`;
+  const extracted = spawnSync("tar", ["-xJf", archivePath, "-C", cacheDir, member], {
     stdio: "inherit",
   });
   if (extracted.status !== 0) {
